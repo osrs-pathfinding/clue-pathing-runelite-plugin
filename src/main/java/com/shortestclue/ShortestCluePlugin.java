@@ -16,6 +16,7 @@ import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDependency;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.cluescrolls.ClueScrollPlugin;
 import net.runelite.client.plugins.cluescrolls.ClueScrollService;
 import net.runelite.client.plugins.cluescrolls.clues.ClueScroll;
@@ -34,7 +35,7 @@ public class ShortestCluePlugin extends Plugin
 	private Client client;
 
 	@Inject
-	private ClueScrollPlugin clueScrollPlugin;
+	private PluginManager pluginManager;
 
 	@Inject
 	private ClueScrollService clueService;
@@ -97,7 +98,7 @@ public class ShortestCluePlugin extends Plugin
 		final Set<WorldPoint> newDests;
 		try
 		{
-			newDests = ClueDestinations.forClue(clue, clueScrollPlugin);
+			newDests = ClueDestinations.forClue(clue, clueScrollPlugin());
 			this.lastFailedClue = null;
 		}
 		catch (Exception e)
@@ -147,5 +148,18 @@ public class ShortestCluePlugin extends Plugin
 		this.currentRequiredItems = List.copyOf(requiredItems);
 		shortestPath.requestPath(client.getLocalPlayer().getWorldLocation(), targets, requiredItems,
 			ClueDestinations.requiresWilderness(targets));
+	}
+
+	/**
+	 * The built-in Clue Scroll plugin, looked up when needed: a side-loaded plugin is created
+	 * before the built-in plugins' config is bound, so it can't be injected.
+	 */
+	private ClueScrollPlugin clueScrollPlugin()
+	{
+		return pluginManager.getPlugins().stream()
+			.filter(ClueScrollPlugin.class::isInstance)
+			.map(ClueScrollPlugin.class::cast)
+			.findFirst()
+			.orElseThrow(() -> new IllegalStateException("Clue Scroll plugin is not loaded"));
 	}
 }

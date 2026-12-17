@@ -51,7 +51,6 @@ public class ShortestClueDebugPlugin extends Plugin
 	@Inject private Client client;
 	@Inject private ShortestClueDebugConfig config;
 	@Inject private PluginManager pluginManager;
-	@Inject private ClueScrollPlugin clueScrollPlugin;
 	@Inject private ClueScrollService clueService;
 	@Inject private ClientToolbar clientToolbar;
 	@Inject private ClientThread clientThread;
@@ -130,8 +129,8 @@ public class ShortestClueDebugPlugin extends Plugin
 		// thread, then the Swing panel is built back on the EDT.
 		this.clientThread.invoke(() ->
 		{
-			final List<CluePickerPanel.ClueEntry> entries = ClueDebugInfo.buildClueEntries(clueScrollPlugin,
-				clue -> ClueDestinations.forClue(clue, clueScrollPlugin));
+			final List<CluePickerPanel.ClueEntry> entries = ClueDebugInfo.buildClueEntries(clueScrollPlugin(),
+				clue -> ClueDestinations.forClue(clue, clueScrollPlugin()));
 			SwingUtilities.invokeLater(() ->
 			{
 				if (!this.running || this.navButton != null)
@@ -218,7 +217,7 @@ public class ShortestClueDebugPlugin extends Plugin
 		final Set<WorldPoint> dests;
 		try
 		{
-			dests = ClueDestinations.forClue(clue, clueScrollPlugin);
+			dests = ClueDestinations.forClue(clue, clueScrollPlugin());
 		}
 		catch (Exception e)
 		{
@@ -230,11 +229,24 @@ public class ShortestClueDebugPlugin extends Plugin
 			return;
 		}
 
-		String tooltip = ClueDebugInfo.describeClue(clue, dests, clueScrollPlugin);
+		String tooltip = ClueDebugInfo.describeClue(clue, dests, clueScrollPlugin());
 		for (WorldPoint dest : dests)
 		{
 			worldMapPointManager.add(new FakeClueWorldMapPoint(dest,
 				ClueIcons.fakeClueIcon(itemManager), ClueIcons.clueScrollIcon(itemManager), tooltip));
 		}
+	}
+
+	/**
+	 * The built-in Clue Scroll plugin, looked up when needed: a side-loaded plugin is created
+	 * before the built-in plugins' config is bound, so it can't be injected.
+	 */
+	private ClueScrollPlugin clueScrollPlugin()
+	{
+		return pluginManager.getPlugins().stream()
+			.filter(ClueScrollPlugin.class::isInstance)
+			.map(ClueScrollPlugin.class::cast)
+			.findFirst()
+			.orElseThrow(() -> new IllegalStateException("Clue Scroll plugin is not loaded"));
 	}
 }
