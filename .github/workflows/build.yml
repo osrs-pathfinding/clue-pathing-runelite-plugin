@@ -7,6 +7,7 @@ on:
 
 jobs:
   build:
+    name: Build and test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,15 +18,36 @@ jobs:
           cache: gradle
       - name: Build and test
         run: ./gradlew build
-      # The tests write every tile we send to build/locations.tsv; check each can be reached in Shortest Path
-      - name: Check our tiles in Shortest Path
-        uses: osrs-pathfinding/check-locations@main
+      # The tests write the tiles to check; the jobs below check them in Shortest Path
+      - uses: actions/upload-artifact@v4
         with:
-          locations: build/locations.tsv
-      # Report only: an unreachable RuneLite tile is a lead for a new correction, not a failure of ours
-      - name: Check RuneLite's clue tiles in Shortest Path
-        if: always()
+          name: locations
+          path: |
+            build/locations.tsv
+            build/runelite-locations.tsv
+
+  our-tiles:
+    name: Our tiles in Shortest Path
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: locations
+      - uses: osrs-pathfinding/check-locations@main
+        with:
+          locations: locations.tsv
+
+  runelite-tiles:
+    name: RuneLite's clue tiles in Shortest Path (report only)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: locations
+      # An unreachable RuneLite tile is a lead for a new correction, not a failure of ours
+      - uses: osrs-pathfinding/check-locations@main
         continue-on-error: true
-        uses: osrs-pathfinding/check-locations@main
         with:
-          locations: build/runelite-locations.tsv
+          locations: runelite-locations.tsv
