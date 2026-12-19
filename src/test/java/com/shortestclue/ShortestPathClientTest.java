@@ -61,7 +61,7 @@ public class ShortestPathClientTest
 	public void requiredItemsAreAttachedToEveryTarget()
 	{
 		WorldPoint other = new WorldPoint(3100, 3100, 0);
-		List<Integer> spade = List.of(952);
+		List<Set<Integer>> spade = List.of(Set.of(952));
 		client.requestPath(START, Set.of(TARGETS.iterator().next(), other), spade, false);
 		assertEquals(Set.of(
 				Map.of("point", TARGETS.iterator().next(), "requirements", spade),

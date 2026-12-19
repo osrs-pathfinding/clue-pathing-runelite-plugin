@@ -51,7 +51,7 @@ public class ShortestCluePlugin extends Plugin
 
 	private Set<WorldPoint> currentDests;
 
-	private List<Integer> currentRequiredItems = List.of();
+	private List<Set<Integer>> currentRequiredItems = List.of();
 
 	/** The last clue whose destinations failed to resolve, so the failure is logged once, not every tick. */
 	private ClueScroll lastFailedClue;
@@ -111,18 +111,19 @@ public class ShortestCluePlugin extends Plugin
 			return;
 		}
 
-		List<Integer> requiredItems = requiredItems(clue);
+		List<Set<Integer>> requiredItems = requiredItems(clue);
 		if (!newDests.isEmpty() && (!newDests.equals(this.currentDests) || !requiredItems.equals(this.currentRequiredItems))) {
 			pathTo(newDests, requiredItems);
 		}
 	}
 
-	private List<Integer> requiredItems(ClueScroll clue)
+	private List<Set<Integer>> requiredItems(ClueScroll clue)
 	{
-		List<Integer> items = new ArrayList<>();
+		List<Set<Integer>> items = new ArrayList<>();
 		if (config.requireItems() && clue.isRequiresSpade())
 		{
-			items.add(ItemID.SPADE);
+			// Any spade can dig, including the Eastfloor spade from the 2023 Easter event
+			items.add(Set.of(ItemID.SPADE, ItemID.EASTER23_SPADE));
 		}
 		return items;
 	}
@@ -137,7 +138,7 @@ public class ShortestCluePlugin extends Plugin
 		shortestPath.clearPath();
 	}
 
-	private void pathTo(Set<WorldPoint> targets, List<Integer> requiredItems)
+	private void pathTo(Set<WorldPoint> targets, List<Set<Integer>> requiredItems)
 	{
 		if (client.getLocalPlayer() == null || targets == null || targets.isEmpty())
 		{
