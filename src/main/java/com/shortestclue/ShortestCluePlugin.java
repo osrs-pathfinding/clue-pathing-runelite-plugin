@@ -108,11 +108,21 @@ public class ShortestCluePlugin extends Plugin
 				this.lastFailedClue = clue;
 				log.warn("Failed to resolve clue destinations for {}", clue.getClass().getSimpleName(), e);
 			}
+			// The path on screen belongs to an earlier clue
+			clearPathIfOurs();
+			return;
+		}
+
+		if (newDests.isEmpty())
+		{
+			// A clue with no known location doesn't keep the last clue's path up
+			clearPathIfOurs();
 			return;
 		}
 
 		List<Set<Integer>> requiredItems = requiredItems(clue);
-		if (!newDests.isEmpty() && (!newDests.equals(this.currentDests) || !requiredItems.equals(this.currentRequiredItems))) {
+		if (!newDests.equals(this.currentDests) || !requiredItems.equals(this.currentRequiredItems))
+		{
 			pathTo(newDests, requiredItems);
 		}
 	}
