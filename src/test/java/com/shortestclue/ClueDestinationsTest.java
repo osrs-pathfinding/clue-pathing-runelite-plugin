@@ -2,10 +2,12 @@ package com.shortestclue;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Graphics2D;
 import java.lang.reflect.Field;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -58,6 +60,37 @@ public class ClueDestinationsTest
 		{
 			assertFalse("remap target " + target + " is itself remapped",
 				ClueDestinations.REMAPPED_DESTINATIONS.containsKey(target));
+		}
+	}
+
+	@Test
+	public void remapsChangeTheTile()
+	{
+		for (Map.Entry<WorldPoint, WorldPoint> remap : ClueDestinations.REMAPPED_DESTINATIONS.entrySet())
+		{
+			assertNotEquals("remap of " + remap.getKey() + " does nothing", remap.getKey(), remap.getValue());
+		}
+	}
+
+	@Test
+	public void remapsAreForTilesRuneLiteStillReports()
+	{
+		// When RuneLite fixes a clue's tile upstream, our remap stops applying and should be removed
+		Set<WorldPoint> reported = RuneLiteClueLocations.all();
+		for (WorldPoint from : ClueDestinations.REMAPPED_DESTINATIONS.keySet())
+		{
+			assertTrue("no RuneLite clue reports " + from + "; is the remap still needed?", reported.contains(from));
+		}
+	}
+
+	@Test
+	public void wildernessOnlyTargetsAreClueDestinations()
+	{
+		Set<WorldPoint> destinations = new HashSet<>(RuneLiteClueLocations.all());
+		destinations.addAll(ClueDestinations.REMAPPED_DESTINATIONS.values());
+		for (WorldPoint target : ClueDestinations.WILDERNESS_REQUIRED_TARGETS)
+		{
+			assertTrue("no clue goes to wilderness-only target " + target, destinations.contains(target));
 		}
 	}
 
