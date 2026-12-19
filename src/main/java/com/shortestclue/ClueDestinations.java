@@ -72,7 +72,15 @@ public final class ClueDestinations
 		// Port Sarim jail bucket (#11) redirect to Shantay Pass
 		Map.entry(new WorldPoint(3013, 3179, 0), new WorldPoint(3305, 3120, 0)),
 		// Daer Krand (DARN DRAKE), upstairs in the Sisterhood Sanctuary
-		Map.entry(new WorldPoint(3728, 3302, 0), new WorldPoint(3821, 9778, 2))
+		Map.entry(new WorldPoint(3728, 3302, 0), new WorldPoint(3821, 9778, 2)),
+		// Brimstail (BAIL TRIMS), from the cave entrance to inside his cave
+		Map.entry(new WorldPoint(2402, 3419, 0), new WorldPoint(2407, 9816, 0)),
+		// Martin Thwait (RAT MAT WITHIN), from the Burthorpe trapdoor to inside the Rogues' Den
+		Map.entry(new WorldPoint(2906, 3537, 0), new WorldPoint(3044, 4969, 1)),
+		// Prospector Percy (COPPER ORE CRYPTS), from the Falador mine stairs to inside the Motherlode Mine
+		Map.entry(new WorldPoint(3061, 3377, 0), new WorldPoint(3756, 5666, 0)),
+		// Elite coordinate west of the Tower of Voices, from the overworld to inside Prifddinas
+		Map.entry(new WorldPoint(2222, 3331, 0), new WorldPoint(3246, 6083, 0))
 	);
 
 	static final WorldPoint FALO_THE_BARD_LOCATION = new WorldPoint(2689, 3550, 0);
