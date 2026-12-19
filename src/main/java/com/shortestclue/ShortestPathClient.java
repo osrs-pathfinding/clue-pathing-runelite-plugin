@@ -32,10 +32,10 @@ class ShortestPathClient
 	}
 
 	/**
-	 * Paths to the closest of {@code targets}, arriving with every item in
-	 * {@code requiredItems} and visiting a bank when necessary.
+	 * Paths to the closest of {@code targets}, arriving with one item from each
+	 * group in {@code requiredItems} and visiting a bank when necessary.
 	 */
-	void requestPath(WorldPoint start, Set<WorldPoint> targets, List<Integer> requiredItems, boolean wildernessRequired)
+	void requestPath(WorldPoint start, Set<WorldPoint> targets, List<Set<Integer>> requiredItems, boolean wildernessRequired)
 	{
 		// Only the identified steps override avoidWilderness; every other path
 		// sends back the user's current setting so a prior override doesn't leak.
@@ -52,7 +52,7 @@ class ShortestPathClient
 		eventBus.post(new PluginMessage(NAMESPACE, "path", data));
 	}
 
-	private static Set<Map<String, Object>> targetMaps(Set<WorldPoint> targets, List<Integer> requiredItems)
+	private static Set<Map<String, Object>> targetMaps(Set<WorldPoint> targets, List<Set<Integer>> requiredItems)
 	{
 		Set<Map<String, Object>> targetMaps = new HashSet<>();
 		for (WorldPoint target : targets)
