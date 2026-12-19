@@ -44,6 +44,8 @@ public final class ClueDestinations
 		Map.entry(new WorldPoint(2979, 3340, 0), new WorldPoint(2983, 3337, 1)),
 		// Iban's temple (#34) same tile but on plane 1
 		Map.entry(new WorldPoint(2011, 4712, 0), new WorldPoint(2011, 4712, 1)),
+		// Sir Vyvin (Surviving.), second floor of Falador castle (runelite/runelite#20517)
+		Map.entry(new WorldPoint(2983, 3338, 0), new WorldPoint(2983, 3338, 2)),
 
 		// Guardian Mummy (#36, #30) redirect to outside pyramid plunder
 		Map.entry(new WorldPoint(1934, 4427, 0), new WorldPoint(3289, 2787, 0)),
@@ -54,7 +56,9 @@ public final class ClueDestinations
 		// Top of the Agility Pyramid (#28) redirect to start of Agility Pyramid
 		Map.entry(new WorldPoint(3043, 4697, 3), new WorldPoint(3354, 2829, 0)),
 		// Port Sarim jail bucket (#11) redirect to Shantay Pass
-		Map.entry(new WorldPoint(3013, 3179, 0), new WorldPoint(3305, 3120, 0))
+		Map.entry(new WorldPoint(3013, 3179, 0), new WorldPoint(3305, 3120, 0)),
+		// Daer Krand (DARN DRAKE), upstairs in the Sisterhood Sanctuary
+		Map.entry(new WorldPoint(3728, 3302, 0), new WorldPoint(3821, 9778, 2))
 	);
 
 	static final WorldPoint FALO_THE_BARD_LOCATION = new WorldPoint(2689, 3550, 0);
