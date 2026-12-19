@@ -61,9 +61,9 @@ public final class ClueDestinations
 		// Lucy, bar on the first floor of the Falador Party Room
 		Map.entry(new WorldPoint(3046, 3382, 0), new WorldPoint(3046, 3383, 1)),
 
-		// Guardian Mummy (#36, #30) redirect to outside pyramid plunder
-		Map.entry(new WorldPoint(1934, 4427, 0), new WorldPoint(3289, 2787, 0)),
-		// 7th room of Pyramid Plunder (#29) redirect to outside pyramid plunder
+		// Guardian Mummy (#36, #30): the Jalsavrah sceptre lands in his chamber on plane 3
+		Map.entry(new WorldPoint(1934, 4427, 0), new WorldPoint(1934, 4427, 3)),
+		// 7th room of Pyramid Plunder (#29) redirect to outside, since the doors to it change between runs
 		Map.entry(new WorldPoint(1944, 4427, 0), new WorldPoint(3289, 2787, 0)),
 		// Mogre Camp (#24) redirect to Murphy
 		Map.entry(new WorldPoint(2953, 9523, 1), new WorldPoint(2668, 3162, 0)),
@@ -80,7 +80,9 @@ public final class ClueDestinations
 		// Prospector Percy (COPPER ORE CRYPTS), from the Falador mine stairs to inside the Motherlode Mine
 		Map.entry(new WorldPoint(3061, 3377, 0), new WorldPoint(3756, 5666, 0)),
 		// Elite coordinate west of the Tower of Voices, from the overworld to inside Prifddinas
-		Map.entry(new WorldPoint(2222, 3331, 0), new WorldPoint(3246, 6083, 0))
+		Map.entry(new WorldPoint(2222, 3331, 0), new WorldPoint(3246, 6083, 0)),
+		// Barrows chest, redirect to the surface, since the crypt leading to it changes between runs
+		Map.entry(new WorldPoint(3551, 9694, 0), new WorldPoint(3565, 3289, 0))
 	);
 
 	static final WorldPoint FALO_THE_BARD_LOCATION = new WorldPoint(2689, 3550, 0);
