@@ -40,8 +40,8 @@ public final class ClueDestinations
 	static final Map<WorldPoint, WorldPoint> REMAPPED_DESTINATIONS = Map.ofEntries(
 		// Heckel Funch, same tile but on plane 1
 		Map.entry(new WorldPoint(2490, 3488, 0), new WorldPoint(2490, 3488, 1)),
-		// Ambassador Spanfipple, same tile but on plane 1
-		Map.entry(new WorldPoint(2979, 3340, 0), new WorldPoint(2979, 3340, 1)),
+		// Ambassador Spanfipple, first floor of the White Knights' Castle (OSRS Wiki map: 2983, 3337, plane 1)
+		Map.entry(new WorldPoint(2979, 3340, 0), new WorldPoint(2983, 3337, 1)),
 		// Iban's temple (#34) same tile but on plane 1
 		Map.entry(new WorldPoint(2011, 4712, 0), new WorldPoint(2011, 4712, 1)),
 
