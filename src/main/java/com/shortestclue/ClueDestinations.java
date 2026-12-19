@@ -46,6 +46,20 @@ public final class ClueDestinations
 		Map.entry(new WorldPoint(2011, 4712, 0), new WorldPoint(2011, 4712, 1)),
 		// Sir Vyvin (Surviving.), second floor of Falador castle (runelite/runelite#20517)
 		Map.entry(new WorldPoint(2983, 3338, 0), new WorldPoint(2983, 3338, 2)),
+		// Soar Leader Pitri (BXJA UNJMNA YRCAR), top of the Hunter Guild
+		Map.entry(new WorldPoint(1559, 3045, 0), new WorldPoint(1558, 3046, 2)),
+		// Bolkoy (BY LOOK), up the ladder in the Tree Gnome Village
+		Map.entry(new WorldPoint(2526, 3162, 0), new WorldPoint(2529, 3162, 1)),
+		// Eohric (HEORIC), top floor of Burthorpe Castle
+		Map.entry(new WorldPoint(2897, 3565, 0), new WorldPoint(2900, 3565, 1)),
+		// Wizard Traiborn (XJABSE USBJCPSO), first floor of the Wizards' Tower
+		Map.entry(new WorldPoint(3112, 3162, 0), new WorldPoint(3112, 3162, 1)),
+		// Donovan the Family Handyman, first floor of Sinclair Mansion
+		Map.entry(new WorldPoint(2737, 3580, 0), new WorldPoint(2743, 3578, 1)),
+		// Kamfreena, top floor of the Warriors' Guild
+		Map.entry(new WorldPoint(2840, 3538, 0), new WorldPoint(2845, 3539, 2)),
+		// Lucy, bar on the first floor of the Falador Party Room
+		Map.entry(new WorldPoint(3046, 3382, 0), new WorldPoint(3046, 3383, 1)),
 
 		// Guardian Mummy (#36, #30) redirect to outside pyramid plunder
 		Map.entry(new WorldPoint(1934, 4427, 0), new WorldPoint(3289, 2787, 0)),
