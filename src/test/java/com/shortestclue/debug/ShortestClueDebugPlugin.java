@@ -46,6 +46,9 @@ import net.runelite.client.util.ImageUtil;
 @PluginDependency(ClueScrollPlugin.class)
 public class ShortestClueDebugPlugin extends Plugin
 {
+	/** The sidebar icon, next to this class in the test resources: a 16x16 clue scroll with Shortest Path's marker. */
+	static final String PANEL_ICON = "panel_icon.png";
+
 	private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ShortestClueDebugPlugin.class);
 
 	@Inject private Client client;
@@ -140,7 +143,7 @@ public class ShortestClueDebugPlugin extends Plugin
 
 				this.cluePanel = new CluePickerPanel(entries, this::setFakeClue, () -> setFakeClue(null), this::onPanelFilterChange);
 				this.navButton = NavigationButton.builder()
-					.icon(ImageUtil.loadImageResource(ShortestCluePlugin.class, "/icon.png"))
+					.icon(ImageUtil.loadImageResource(ShortestClueDebugPlugin.class, PANEL_ICON))
 					.tooltip("Shortest Clue debug")
 					.panel(this.cluePanel)
 					.priority(100)
