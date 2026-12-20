@@ -139,18 +139,19 @@ public class PathLifecycleTest
 	@Test
 	public void spadeIsRequiredForDigCluesWhenEnabled()
 	{
-		WorldPoint digSpot = new WorldPoint(2222, 3331, 0); // a real elite coordinate clue
-		ClueScroll dig = CoordinateClue.forLocation(digSpot);
+		ClueScroll dig = CoordinateClue.forLocation(new WorldPoint(2222, 3331, 0)); // a real elite coordinate clue
 		assertTrue(dig.isRequiresSpade());
+		// The tile we send, after any correction
+		Set<WorldPoint> digSpot = ClueDestinations.forClue(dig, null);
 
 		when(config.requireItems()).thenReturn(true);
 		tickWith(dig);
-		verify(shortestPath).requestPath(PLAYER, Set.of(digSpot), List.of(Set.of(ItemID.SPADE, ItemID.EASTER23_SPADE)), false);
+		verify(shortestPath).requestPath(PLAYER, digSpot, List.of(Set.of(ItemID.SPADE, ItemID.EASTER23_SPADE)), false);
 		reset(shortestPath);
 
 		// Turning the setting off sends the path again without the spade
 		when(config.requireItems()).thenReturn(false);
 		tickWith(dig);
-		verify(shortestPath).requestPath(PLAYER, Set.of(digSpot), List.of(), false);
+		verify(shortestPath).requestPath(PLAYER, digSpot, List.of(), false);
 	}
 }
