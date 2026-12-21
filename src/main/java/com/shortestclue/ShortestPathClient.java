@@ -44,7 +44,8 @@ class ShortestPathClient
 
 		Map<String, Object> data = new HashMap<>();
 		data.put("start", start);
-		data.put("target", targetMaps(targets, requiredItems));
+		// Plain points when no items are needed, for plugins that can't read the wrapped ones
+		data.put("target", requiredItems.isEmpty() ? targets : targetMaps(targets, requiredItems));
 
 		Map<String, Object> configOverride = new HashMap<>();
 		configOverride.put("avoidWilderness", wildernessRequired ? Boolean.FALSE : avoidWilderness);
