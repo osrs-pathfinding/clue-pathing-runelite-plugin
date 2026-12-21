@@ -54,7 +54,7 @@ public class ShortestPathClientTest
 		assertEquals("shortestpath", message.getNamespace());
 		assertEquals("path", message.getName());
 		assertEquals(START, message.getData().get("start"));
-		assertEquals(Set.of(Map.of("point", TARGETS.iterator().next())), message.getData().get("target"));
+		assertEquals(TARGETS, message.getData().get("target"));
 	}
 
 	@Test
