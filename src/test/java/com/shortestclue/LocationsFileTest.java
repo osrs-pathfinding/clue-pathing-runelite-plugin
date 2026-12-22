@@ -28,6 +28,12 @@ public class LocationsFileTest
 		lines.put(tile(ClueDestinations.FALO_THE_BARD_LOCATION), "Falo the Bard");
 		lines.put(tile(ClueDestinations.SHERLOCK_LOCATION), "Sherlock");
 		lines.put(tile(ClueDestinations.CHARLIE_THE_TRAMP_LOCATION), "Charlie the Tramp");
+		KillSteps.STEPS.forEach((text, step) ->
+			step.places.forEach(t -> lines.putIfAbsent(tile(t), "kill step: " + text)));
+		KillSteps.GET_BONES.places.forEach(t -> lines.putIfAbsent(tile(t), "barbarian that drops mangled bones"));
+		KillSteps.BURN_BONES.places.forEach(t -> lines.putIfAbsent(tile(t), "pyre site of the barbarian spirit"));
+		KeySteps.STEPS.forEach((text, step) ->
+			step.npcLocations.forEach(t -> lines.putIfAbsent(tile(t), "key step: " + text)));
 
 		write("locations.tsv", "Tiles Shortest Clue sends to Shortest Path", lines);
 	}
