@@ -130,7 +130,8 @@ public class ShortestCluePlugin extends Plugin
 	private List<Set<Integer>> requiredItems(ClueScroll clue)
 	{
 		List<Set<Integer>> items = new ArrayList<>();
-		if (config.requireItems() && clue.isRequiresSpade())
+		// A digging dog following the player does the spade's job
+		if (config.requireItems() && clue.isRequiresSpade() && !DiggingDogs.canDig(client.getFollower()))
 		{
 			// Any spade can dig, including the Eastfloor spade from the 2023 Easter event
 			items.add(Set.of(ItemID.SPADE, ItemID.EASTER23_SPADE));

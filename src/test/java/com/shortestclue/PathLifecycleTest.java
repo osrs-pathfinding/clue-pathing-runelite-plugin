@@ -14,10 +14,12 @@ import com.google.inject.Guice;
 import java.util.List;
 import java.util.Set;
 import net.runelite.api.Client;
+import net.runelite.api.NPC;
 import net.runelite.api.Player;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.NpcID;
 import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.cluescrolls.ClueScrollPlugin;
 import net.runelite.client.plugins.cluescrolls.ClueScrollService;
@@ -39,12 +41,12 @@ public class PathLifecycleTest
 	private final PluginManager pluginManager = mock(PluginManager.class);
 	private final ShortestClueConfig config = mock(ShortestClueConfig.class);
 	private final ShortestPathClient shortestPath = mock(ShortestPathClient.class);
+	private final Client client = mock(Client.class);
 	private ShortestCluePlugin plugin;
 
 	@Before
 	public void setUp()
 	{
-		Client client = mock(Client.class);
 		Player player = mock(Player.class);
 		when(client.getLocalPlayer()).thenReturn(player);
 		when(player.getWorldLocation()).thenReturn(PLAYER);
@@ -153,5 +155,37 @@ public class PathLifecycleTest
 		when(config.requireItems()).thenReturn(false);
 		tickWith(dig);
 		verify(shortestPath).requestPath(PLAYER, digSpot, List.of(), false);
+	}
+
+	@Test
+	public void followingAdultDogReplacesTheSpade()
+	{
+		ClueScroll dig = CoordinateClue.forLocation(new WorldPoint(2222, 3331, 0));
+		Set<WorldPoint> digSpot = ClueDestinations.forClue(dig, null);
+		List<Set<Integer>> spade = List.of(Set.of(ItemID.SPADE, ItemID.EASTER23_SPADE));
+		when(config.requireItems()).thenReturn(true);
+
+		follow(NpcID.CORGI_TAN);
+		tickWith(dig);
+		verify(shortestPath).requestPath(PLAYER, digSpot, List.of(), false);
+		reset(shortestPath);
+
+		// Dismissing the dog asks for the spade again
+		when(client.getFollower()).thenReturn(null);
+		tickWith(dig);
+		verify(shortestPath).requestPath(PLAYER, digSpot, spade, false);
+		reset(shortestPath);
+
+		// A puppy can't dig
+		follow(NpcID.CORGI_TAN_PUPPY);
+		tickWith(dig);
+		verify(shortestPath, never()).requestPath(any(), any(), any(), anyBoolean());
+	}
+
+	private void follow(int npcId)
+	{
+		NPC follower = mock(NPC.class);
+		when(follower.getId()).thenReturn(npcId);
+		when(client.getFollower()).thenReturn(follower);
 	}
 }
