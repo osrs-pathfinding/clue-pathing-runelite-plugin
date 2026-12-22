@@ -1,18 +1,30 @@
 package com.shortestclue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.google.inject.Provides;
 import javax.inject.Inject;
 import net.runelite.api.Client;
+import net.runelite.api.Item;
+import net.runelite.api.ItemContainer;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.WidgetLoaded;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.PluginMessage;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDependency;
 import net.runelite.client.plugins.PluginDescriptor;
@@ -31,6 +43,8 @@ public class ShortestCluePlugin extends Plugin
 {
 	private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ShortestCluePlugin.class);
 
+	private static final String ITEMS_QUERY = "shortestclue-items";
+
 	@Inject
 	private Client client;
 
@@ -46,12 +60,23 @@ public class ShortestCluePlugin extends Plugin
 	@Inject
 	private ShortestPathClient shortestPath;
 
+	@Inject
+	private KillOutlines killOutlines;
+
+	private final KillSteps killSteps = new KillSteps();
+
 	/** A clue forced by the local debug plugin; null outside development. */
 	private volatile ClueScroll clueOverride;
 
 	private Set<WorldPoint> currentDests;
 
 	private List<Set<Integer>> currentRequiredItems = List.of();
+
+	/** The item groups Shortest Path was last asked about, or null to ask again. */
+	private List<Set<Integer>> askedAbout;
+
+	/** Those it found neither carried nor in the bank. */
+	private Set<Set<Integer>> notFound = Set.of();
 
 	/** The last clue whose destinations failed to resolve, so the failure is logged once, not every tick. */
 	private ClueScroll lastFailedClue;
@@ -77,28 +102,72 @@ public class ShortestCluePlugin extends Plugin
 	}
 
 	@Override
+	protected void startUp()
+	{
+		killOutlines.startUp();
+	}
+
+	@Subscribe
+	public void onConfigChanged(final ConfigChanged event)
+	{
+		if (!event.getGroup().equals("shortestclue"))
+		{
+			return;
+		}
+
+		if (event.getKey().equals("highlightColor"))
+		{
+			killOutlines.rebuild();
+		}
+	}
+
+	@Override
 	protected void shutDown()
 	{
 		clearPathIfOurs();
+		killOutlines.shutDown();
+	}
+
+	@Subscribe
+	public void onWidgetLoaded(final WidgetLoaded event)
+	{
+		if (event.getGroupId() == InterfaceID.BANKMAIN)
+		{
+			// Until now Shortest Path went by the bank as it last saw it
+			this.askedAbout = null;
+		}
 	}
 
 	@Subscribe
 	public void onGameTick(final GameTick event)
 	{
+		if (client.getLocalPlayer() == null)
+		{
+			return;
+		}
+
 		ClueScroll clue = this.clueOverride != null ? this.clueOverride : clueService.getClue();
+		Set<Integer> carried = itemIds(client.getItemContainer(InventoryID.WORN), client.getItemContainer(InventoryID.INV));
+		KillSteps.KillStep killStep = killSteps.current(clue, carried);
+		killOutlines.show(killStep == null ? Set.of() : killStep.npcIds);
+
 		if (clue == null)
 		{
 			if (config.clearPathOnClueLost())
 			{
 				clearPathIfOurs();
 			}
+			// The next clue's path is sent, and its items asked about, even when they're the same as this one's
+			this.currentRequiredItems = null;
+			this.askedAbout = null;
 			return;
 		}
 
 		final Set<WorldPoint> newDests;
 		try
 		{
-			newDests = ClueDestinations.forClue(clue, clueScrollPlugin());
+			newDests = killStep != null && !killStep.places.isEmpty() ? killStep.places
+				: ClueDestinations.forClue(clue, clueScrollPlugin());
 			this.lastFailedClue = null;
 		}
 		catch (Exception e)
@@ -120,16 +189,27 @@ public class ShortestCluePlugin extends Plugin
 			return;
 		}
 
-		List<Set<Integer>> requiredItems = requiredItems(clue);
+		List<Set<Integer>> itemsToBring = config.requireItems() ? itemsToBring(killStep, carried) : List.of();
+		List<Set<Integer>> requiredItems = requiredItems(clue, itemsToBring);
 		if (!newDests.equals(this.currentDests) || !requiredItems.equals(this.currentRequiredItems))
 		{
 			pathTo(newDests, requiredItems);
 		}
+		askAbout(itemsToBring);
 	}
 
-	private List<Set<Integer>> requiredItems(ClueScroll clue)
+	/** What the clue step needs and the player doesn't carry, as groups of which any one item will do. */
+	private static List<Set<Integer>> itemsToBring(KillSteps.KillStep killStep, Set<Integer> carried)
 	{
-		List<Set<Integer>> items = new ArrayList<>();
+		return killStep == null ? List.of() : killStep.items.stream()
+			.filter(group -> Collections.disjoint(group, carried)).collect(Collectors.toList());
+	}
+
+	private List<Set<Integer>> requiredItems(ClueScroll clue, List<Set<Integer>> itemsToBring)
+	{
+		List<Set<Integer>> items = new ArrayList<>(itemsToBring);
+		// Shortest Path names every item of a group it can't find, so leave it one
+		items.replaceAll(group -> notFound.contains(group) ? Set.of(Collections.min(group)) : group);
 		// A digging dog following the player does the spade's job
 		if (config.requireItems() && clue.isRequiresSpade() && !DiggingDogs.canDig(client.getFollower()))
 		{
@@ -137,6 +217,18 @@ public class ShortestCluePlugin extends Plugin
 			items.add(Set.of(ItemID.SPADE, ItemID.EASTER23_SPADE));
 		}
 		return items;
+	}
+
+	/** Asks Shortest Path which of these items it finds. */
+	private void askAbout(List<Set<Integer>> items)
+	{
+		if (!items.isEmpty() && !items.equals(this.askedAbout))
+		{
+			this.askedAbout = items;
+			// The answer is the same for any place, but there's none for a place it can't reach, unlike this one
+			WorldPoint here = client.getLocalPlayer().getWorldLocation();
+			shortestPath.query(ITEMS_QUERY, here, Set.of(here), items);
+		}
 	}
 
 	private void clearPathIfOurs()
@@ -160,6 +252,34 @@ public class ShortestCluePlugin extends Plugin
 		this.currentRequiredItems = List.copyOf(requiredItems);
 		shortestPath.requestPath(client.getLocalPlayer().getWorldLocation(), targets, requiredItems,
 			ClueDestinations.requiresWilderness(targets));
+	}
+
+	@Subscribe
+	public void onPluginMessage(final PluginMessage event)
+	{
+		if (!ShortestPathClient.isQueryResult(event))
+		{
+			return;
+		}
+		Map<String, Object> answer = event.getData();
+		if (ITEMS_QUERY.equals(answer.get("id")))
+		{
+			if ("CANCELLED".equals(answer.get("reason")))
+			{
+				// By a newer path
+				this.askedAbout = null;
+				return;
+			}
+			this.notFound = ShortestPathClient.missingItems(event);
+		}
+	}
+
+	private static Set<Integer> itemIds(ItemContainer... containers)
+	{
+		return Arrays.stream(containers).filter(Objects::nonNull)
+			.flatMap(container -> Arrays.stream(container.getItems()))
+			.map(Item::getId)
+			.collect(Collectors.toSet());
 	}
 
 	/**

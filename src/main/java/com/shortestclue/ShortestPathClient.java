@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.coords.WorldPoint;
@@ -67,6 +68,31 @@ class ShortestPathClient
 			targetMaps.add(targetMap);
 		}
 		return targetMaps;
+	}
+
+	/**
+	 * Asks for a route without showing it. The answer is a message with this id: see {@link #isQueryResult}.
+	 */
+	void query(String id, WorldPoint start, Set<WorldPoint> targets, List<Set<Integer>> requiredItems)
+	{
+		Map<String, Object> data = new HashMap<>();
+		data.put("id", id);
+		data.put("start", start);
+		data.put("target", targetMaps(targets, requiredItems));
+		eventBus.post(new PluginMessage(NAMESPACE, "query", data));
+	}
+
+	static boolean isQueryResult(PluginMessage message)
+	{
+		return NAMESPACE.equals(message.getNamespace()) && "result".equals(message.getName());
+	}
+
+	/** The required item groups of a query that Shortest Path found neither carried nor in the bank. */
+	@SuppressWarnings("unchecked")
+	static Set<Set<Integer>> missingItems(PluginMessage result)
+	{
+		List<List<Integer>> missing = (List<List<Integer>>) result.getData().getOrDefault("missingItems", List.of());
+		return missing.stream().map(Set::copyOf).collect(Collectors.toSet());
 	}
 
 	void clearPath()
