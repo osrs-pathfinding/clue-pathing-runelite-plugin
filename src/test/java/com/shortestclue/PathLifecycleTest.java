@@ -1,8 +1,12 @@
 package com.shortestclue;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
@@ -11,23 +15,39 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.google.inject.Guice;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.runelite.api.Client;
+import net.runelite.api.Item;
+import net.runelite.api.ItemContainer;
 import net.runelite.api.NPC;
 import net.runelite.api.Player;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.WidgetLoaded;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.NpcID;
+import net.runelite.client.events.PluginMessage;
+import net.runelite.client.game.ItemManager;
 import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.cluescrolls.ClueScrollPlugin;
 import net.runelite.client.plugins.cluescrolls.ClueScrollService;
 import net.runelite.client.plugins.cluescrolls.clues.ClueScroll;
 import net.runelite.client.plugins.cluescrolls.clues.CoordinateClue;
 import net.runelite.client.plugins.cluescrolls.clues.CrypticClue;
+import net.runelite.client.plugins.cluescrolls.clues.FaloTheBardClue;
+import net.runelite.client.plugins.cluescrolls.clues.SkillChallengeClue;
+import net.runelite.client.ui.overlay.worldmap.WorldMapPoint;
+import net.runelite.client.ui.overlay.worldmap.WorldMapPointManager;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 
 /**
  * Drives the plugin tick by tick with mocked RuneLite services and checks what it asks Shortest Path to do.
@@ -36,12 +56,17 @@ public class PathLifecycleTest
 {
 	private static final WorldPoint PLAYER = new WorldPoint(3222, 3218, 0);
 	private static final WorldPoint VARROCK = new WorldPoint(3212, 3428, 0);
+	private static final CrypticClue SPECTRES =
+		CrypticClue.forText("You'll have to plug your nose if you use this source of herbs.");
+	private static final KillSteps.KillStep SPECTRES_STEP = KillSteps.STEPS.get(SPECTRES.getText());
 
+	private final Client client = mock(Client.class);
 	private final ClueScrollService clueService = mock(ClueScrollService.class);
 	private final PluginManager pluginManager = mock(PluginManager.class);
 	private final ShortestClueConfig config = mock(ShortestClueConfig.class);
 	private final ShortestPathClient shortestPath = mock(ShortestPathClient.class);
-	private final Client client = mock(Client.class);
+	private final KillOutlines killOutlines = mock(KillOutlines.class);
+	private final WorldMapPointManager worldMap = mock(WorldMapPointManager.class);
 	private ShortestCluePlugin plugin;
 
 	@Before
@@ -60,6 +85,9 @@ public class PathLifecycleTest
 			binder.bind(ClueScrollService.class).toInstance(clueService);
 			binder.bind(ShortestClueConfig.class).toInstance(config);
 			binder.bind(ShortestPathClient.class).toInstance(shortestPath);
+			binder.bind(KillOutlines.class).toInstance(killOutlines);
+			binder.bind(ItemManager.class).toInstance(mock(ItemManager.class));
+			binder.bind(WorldMapPointManager.class).toInstance(worldMap);
 		}).getInstance(ShortestCluePlugin.class);
 	}
 
@@ -67,6 +95,21 @@ public class PathLifecycleTest
 	{
 		when(clueService.getClue()).thenReturn(clue);
 		plugin.onGameTick(new GameTick());
+	}
+
+	private void carry(int... itemIds)
+	{
+		ItemContainer inventory = mock(ItemContainer.class);
+		when(inventory.getItems()).thenReturn(Arrays.stream(itemIds).mapToObj(id -> new Item(id, 1)).toArray(Item[]::new));
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(inventory);
+	}
+
+	/** Shortest Path's answer to one of the plugin's questions. */
+	private void answer(String question, Map<String, Object> answer)
+	{
+		Map<String, Object> data = new HashMap<>(answer);
+		data.put("id", question);
+		plugin.onPluginMessage(new PluginMessage("shortestpath", "result", data));
 	}
 
 	private static ClueScroll clueAt(WorldPoint location)
@@ -84,7 +127,27 @@ public class PathLifecycleTest
 	{
 		tickWith(clueAt(VARROCK));
 		tickWith(clueAt(VARROCK));
-		verify(shortestPath, times(1)).requestPath(PLAYER, Set.of(VARROCK), List.of(), false);
+		verify(shortestPath, times(1)).requestPath(PLAYER, Set.of(VARROCK), List.of(), false, false);
+	}
+
+	@Test
+	public void faloIsBroughtTheItemHeAsksFor()
+	{
+		ClueScroll grace = FaloTheBardClue.forText("A mark used to increase one's grace, found atop a seer's place.");
+		Set<WorldPoint> falo = Set.of(ClueDestinations.FALO_THE_BARD_LOCATION);
+
+		tickWith(grace);
+		verify(shortestPath).requestPath(PLAYER, falo, List.of(), false, false);
+
+		when(config.requireItems()).thenReturn(true);
+		tickWith(grace);
+		tickWith(grace);
+		verify(shortestPath, times(1)).requestPath(PLAYER, falo, List.of(Set.of(ItemID.GRACE)), false, true);
+
+		// Once it's carried, the path only goes to Falo
+		carry(ItemID.GRACE);
+		tickWith(grace);
+		verify(shortestPath, times(2)).requestPath(PLAYER, falo, List.of(), false, false);
 	}
 
 	@Test
@@ -111,7 +174,17 @@ public class PathLifecycleTest
 		tickWith(clueAt(VARROCK));
 		tickWith(clueWithoutLocation());
 		tickWith(clueAt(VARROCK));
-		verify(shortestPath, times(2)).requestPath(PLAYER, Set.of(VARROCK), List.of(), false);
+		verify(shortestPath, times(2)).requestPath(PLAYER, Set.of(VARROCK), List.of(), false, false);
+	}
+
+	@Test
+	public void afterAClueIsGoneTheNextPathIsSentEvenToTheSamePlace()
+	{
+		when(config.clearPathOnClueLost()).thenReturn(false);
+		tickWith(clueAt(VARROCK));
+		tickWith(null);
+		tickWith(clueAt(VARROCK));
+		verify(shortestPath, times(2)).requestPath(PLAYER, Set.of(VARROCK), List.of(), false, false);
 	}
 
 	@Test
@@ -122,7 +195,7 @@ public class PathLifecycleTest
 		when(pluginManager.getPlugins()).thenReturn(List.of());
 		tickWith(clueAt(VARROCK));
 		verify(shortestPath, never()).clearPath();
-		verify(shortestPath, never()).requestPath(any(), any(), any(), anyBoolean());
+		verify(shortestPath, never()).requestPath(any(), any(), any(), anyBoolean(), anyBoolean());
 	}
 
 	@Test
@@ -139,22 +212,60 @@ public class PathLifecycleTest
 	}
 
 	@Test
+	public void theKeyIsMarkedWhereThePathGoes()
+	{
+		KeySteps.STEPS.forEach((step, key) ->
+		{
+			clearInvocations(shortestPath, worldMap);
+			carry();
+			tickWith(CrypticClue.forText(step));
+			tickWith(CrypticClue.forText(step));
+			InOrder pathThenQuery = inOrder(shortestPath);
+			pathThenQuery.verify(shortestPath).requestPath(eq(PLAYER), eq(key.npcLocations), eq(List.of()), anyBoolean(), anyBoolean());
+			WorldPoint spot = key.npcLocations.iterator().next();
+			if (key.npcLocations.size() > 1)
+			{
+				pathThenQuery.verify(shortestPath).query("shortestclue-key", PLAYER, key.npcLocations, List.of());
+				verify(worldMap, never()).add(any());
+				answer("shortestclue-key", Map.of("reason", "CANCELLED"));
+				verify(worldMap, never()).add(any());
+				answer("shortestclue-key", Map.of("target", spot));
+			}
+			pathThenQuery.verifyNoMoreInteractions();
+			ArgumentCaptor<WorldMapPoint> mark = ArgumentCaptor.forClass(WorldMapPoint.class);
+			verify(worldMap).add(mark.capture());
+			assertEquals(spot, mark.getValue().getWorldPoint());
+
+			// Once the key is carried it's off the map, and an answer that comes late doesn't bring it back
+			carry(key.keyItemId);
+			tickWith(CrypticClue.forText(step));
+			answer("shortestclue-key", Map.of("target", spot));
+			verify(worldMap, times(1)).add(any());
+		});
+	}
+
+	@Test
 	public void spadeIsRequiredForDigCluesWhenEnabled()
 	{
 		ClueScroll dig = CoordinateClue.forLocation(new WorldPoint(2222, 3331, 0)); // a real elite coordinate clue
 		assertTrue(dig.isRequiresSpade());
 		// The tile we send, after any correction
 		Set<WorldPoint> digSpot = ClueDestinations.forClue(dig, null);
+		List<Set<Integer>> spade = List.of(Set.of(ItemID.SPADE, ItemID.EASTER23_SPADE));
 
 		when(config.requireItems()).thenReturn(true);
 		tickWith(dig);
-		verify(shortestPath).requestPath(PLAYER, digSpot, List.of(Set.of(ItemID.SPADE, ItemID.EASTER23_SPADE)), false);
+		verify(shortestPath).requestPath(PLAYER, digSpot, spade, false, true);
+		// With a spade the path ends near the spot as usual
+		carry(ItemID.EASTER23_SPADE);
+		tickWith(dig);
+		verify(shortestPath).requestPath(PLAYER, digSpot, spade, false, false);
 		reset(shortestPath);
 
 		// Turning the setting off sends the path again without the spade
 		when(config.requireItems()).thenReturn(false);
 		tickWith(dig);
-		verify(shortestPath).requestPath(PLAYER, digSpot, List.of(), false);
+		verify(shortestPath).requestPath(PLAYER, digSpot, List.of(), false, false);
 	}
 
 	@Test
@@ -167,19 +278,19 @@ public class PathLifecycleTest
 
 		follow(NpcID.CORGI_TAN);
 		tickWith(dig);
-		verify(shortestPath).requestPath(PLAYER, digSpot, List.of(), false);
+		verify(shortestPath).requestPath(PLAYER, digSpot, List.of(), false, false);
 		reset(shortestPath);
 
 		// Dismissing the dog asks for the spade again
 		when(client.getFollower()).thenReturn(null);
 		tickWith(dig);
-		verify(shortestPath).requestPath(PLAYER, digSpot, spade, false);
+		verify(shortestPath).requestPath(PLAYER, digSpot, spade, false, true);
 		reset(shortestPath);
 
 		// A puppy can't dig
 		follow(NpcID.CORGI_TAN_PUPPY);
 		tickWith(dig);
-		verify(shortestPath, never()).requestPath(any(), any(), any(), anyBoolean());
+		verify(shortestPath, never()).requestPath(any(), any(), any(), anyBoolean(), anyBoolean());
 	}
 
 	private void follow(int npcId)
@@ -187,5 +298,70 @@ public class PathLifecycleTest
 		NPC follower = mock(NPC.class);
 		when(follower.getId()).thenReturn(npcId);
 		when(client.getFollower()).thenReturn(follower);
+	}
+
+	@Test
+	public void aKillStepGoesToItsMonsterWithTheItemsNotCarried()
+	{
+		tickWith(SPECTRES);
+		verify(killOutlines).show(SPECTRES_STEP.npcIds);
+		verify(shortestPath).requestPath(PLAYER, SPECTRES_STEP.places, List.of(), false, false);
+
+		when(config.requireItems()).thenReturn(true);
+		tickWith(SPECTRES);
+		verify(shortestPath).requestPath(PLAYER, SPECTRES_STEP.places, SPECTRES_STEP.items, false, true);
+
+		carry(ItemID.SLAYER_NOSEPEG);
+		tickWith(SPECTRES);
+		verify(shortestPath, times(2)).requestPath(PLAYER, SPECTRES_STEP.places, List.of(), false, false);
+	}
+
+	@Test
+	public void sherlocksKillChallengeGoesToTheMonsterThenBackToSherlock()
+	{
+		String text = "kill a fiyr shade inside mort'tons shade catacombs.";
+		tickWith(SkillChallengeClue.forText(text, ""));
+		verify(shortestPath).requestPath(PLAYER, KillSteps.STEPS.get(text).places, List.of(), false, false);
+
+		// The game strikes the challenge through once it's completed
+		tickWith(SkillChallengeClue.forText("", "<str>" + text + "</str>"));
+		verify(shortestPath).requestPath(PLAYER, Set.of(ClueDestinations.SHERLOCK_LOCATION), List.of(), false, false);
+	}
+
+	@Test
+	public void anItemShortestPathDoesNotFindIsNamedByOneOfItsKinds()
+	{
+		when(config.requireItems()).thenReturn(true);
+		tickWith(SPECTRES);
+		answer("shortestclue-items", Map.of("missingItems", List.of(List.copyOf(SPECTRES_STEP.items.get(0)))));
+		tickWith(SPECTRES);
+		verify(shortestPath).requestPath(PLAYER, SPECTRES_STEP.places, List.of(Set.of(ItemID.SLAYER_NOSEPEG)), false, true);
+	}
+
+	@Test
+	public void shortestPathIsAskedAboutItemsOnceAndAgainWhenItsAnswerMayChange()
+	{
+		when(config.requireItems()).thenReturn(true);
+		tickWith(SPECTRES);
+		tickWith(SPECTRES);
+		answer("shortestclue-items", Map.of("missingItems", List.of()));
+		tickWith(SPECTRES);
+		verify(shortestPath, times(1)).query(eq("shortestclue-items"), any(), any(), eq(SPECTRES_STEP.items));
+		answer("shortestclue-items", Map.of("reason", "CANCELLED"));
+		tickWith(SPECTRES);
+		verify(shortestPath, times(2)).query(any(), any(), any(), any());
+		WidgetLoaded bank = new WidgetLoaded();
+		bank.setGroupId(InterfaceID.BANKMAIN);
+		plugin.onWidgetLoaded(bank);
+		tickWith(SPECTRES);
+		verify(shortestPath, times(3)).query(any(), any(), any(), any());
+	}
+
+	@Test
+	public void kingBlackDragonKeyStepMayPathThroughTheWilderness()
+	{
+		String step = "Scattered coins and gems fill the floor. The chest you seek is in the north east.";
+		tickWith(CrypticClue.forText(step));
+		verify(shortestPath).requestPath(PLAYER, KeySteps.STEPS.get(step).npcLocations, List.of(), true, false);
 	}
 }
