@@ -1,7 +1,9 @@
 name: RuneLite clue tiles
 
 # Lists RuneLite's clue tiles that no account can reach in Shortest Path, as leads for new corrections.
-# These don't change with our pull requests, so it runs weekly and on demand. Report only: it never fails.
+# These don't change with our pull requests, so it runs weekly and on demand. That list is report only.
+# Runs all tests first, and fails when RuneLite breaks the build or no longer matches our clue data:
+# latest.release is what players have now, latest.integration is an early warning for the next release.
 on:
   schedule:
     - cron: '0 6 * * 1'
@@ -9,8 +11,12 @@ on:
 
 jobs:
   runelite-tiles:
-    name: RuneLite's clue tiles in Shortest Path
+    name: RuneLite ${{ matrix.runelite }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runelite: [latest.release, latest.integration]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -18,9 +24,11 @@ jobs:
           distribution: temurin
           java-version: 11
           cache: gradle
-      - name: Write RuneLite's clue tiles
-        run: ./gradlew test --tests com.shortestclue.LocationsFileTest
+      - name: Test against RuneLite and write its clue tiles
+        run: ./gradlew test --refresh-dependencies -PruneLiteVersion=${{ matrix.runelite }}
+      # Runs even when a test fails: Gradle still runs the other tests, so the tiles are written anyway
       - uses: osrs-pathfinding/check-locations@main
+        if: ${{ !cancelled() && matrix.runelite == 'latest.release' }}
         continue-on-error: true
         with:
           locations: build/runelite-locations.tsv
