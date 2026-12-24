@@ -13,7 +13,8 @@ repositories {
 	mavenCentral()
 }
 
-def runeLiteVersion = 'latest.release'
+// The weekly job also tests RuneLite's next version with -PruneLiteVersion=latest.integration
+def runeLiteVersion = findProperty('runeLiteVersion') ?: 'latest.release'
 
 dependencies {
 	compileOnly group: 'net.runelite', name:'client', version: runeLiteVersion
@@ -34,4 +35,9 @@ sourceCompatibility = '1.11'
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
 	options.release.set(11)
+}
+
+// Print why a test failed, not only its line: the full report isn't kept after a run on GitHub
+tasks.withType(Test).configureEach {
+	testLogging.exceptionFormat = 'full'
 }
